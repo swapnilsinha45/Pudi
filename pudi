@@ -1,0 +1,442 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Ghost, 
+  Heart, 
+  Moon, 
+  Skull, 
+  Scroll, 
+  Lock, 
+  Unlock, 
+  Zap, 
+  Music, 
+  Volume2, 
+  VolumeX, 
+  Hand,
+  ChevronRight,
+  Flame,
+  FileText,
+  Search,
+  MessageCircle,
+  X
+} from 'lucide-react';
+
+// --- Components ---
+
+const Fog = () => (
+  <div className="fixed inset-0 pointer-events-none z-10 overflow-hidden opacity-30">
+    <div className="absolute top-0 left-[-10%] w-[120%] h-full bg-repeat-x animate-fog opacity-40 blur-3xl bg-gradient-to-r from-transparent via-gray-600 to-transparent"></div>
+    <div className="absolute top-0 left-[-20%] w-[150%] h-full bg-repeat-x animate-fog-slow opacity-20 blur-2xl bg-gradient-to-r from-transparent via-purple-900 to-transparent"></div>
+  </div>
+);
+
+const Lightning = ({ trigger }) => {
+  const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    if (trigger) {
+      setActive(true);
+      const timer = setTimeout(() => setActive(false), 200);
+      return () => clearTimeout(timer);
+    }
+  }, [trigger]);
+
+  return (
+    <div 
+      className={`fixed inset-0 z-50 pointer-events-none transition-opacity duration-75 ${active ? 'bg-white opacity-10' : 'opacity-0'}`} 
+    />
+  );
+};
+
+const Thing = ({ message }) => {
+  return (
+    <div className="fixed bottom-10 right-10 z-40 animate-bounce cursor-pointer group">
+      <div className="bg-zinc-900 border border-zinc-700 p-3 rounded-lg mb-2 opacity-0 group-hover:opacity-100 transition-opacity absolute bottom-full right-0 w-48 text-xs text-zinc-300 italic shadow-2xl">
+        {message || "Thing insists that Pudi continues exploring..."}
+      </div>
+      <div className="bg-zinc-800 p-4 rounded-full border-2 border-zinc-600 shadow-lg transform hover:scale-110 transition-transform">
+        <Hand className="w-8 h-8 text-zinc-400 rotate-12" />
+      </div>
+    </div>
+  );
+};
+
+const Candle = () => (
+  <div className="flex flex-col items-center">
+    <div className="w-1 h-2 bg-zinc-400 rounded-t-full"></div>
+    <div className="w-2 h-12 bg-zinc-200 rounded-sm relative overflow-hidden">
+       <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-b from-white via-zinc-300 to-zinc-500"></div>
+    </div>
+    <div className="w-4 h-6 -mt-14 animate-flicker">
+      <div className="w-3 h-3 bg-orange-500 rounded-full blur-sm absolute"></div>
+      <div className="w-2 h-4 bg-yellow-300 rounded-full blur-[2px] ml-0.5"></div>
+    </div>
+  </div>
+);
+
+const TimelineEntry = ({ title, date, content, index }) => (
+  <div className={`flex flex-col md:flex-row items-center mb-16 ${index % 2 === 0 ? 'md:flex-row-reverse' : ''}`}>
+    <div className="flex-1 w-full md:px-8">
+      <div className="bg-zinc-900 p-6 border-l-4 border-purple-900 rounded-r shadow-2xl hover:bg-zinc-800 transition-colors cursor-default group">
+        <span className="text-purple-500 text-xs font-mono uppercase tracking-widest">{date}</span>
+        <h3 className="text-2xl font-serif text-zinc-100 mt-1 mb-3 group-hover:text-purple-400 transition-colors">{title}</h3>
+        <p className="text-zinc-400 font-light italic leading-relaxed">{content}</p>
+      </div>
+    </div>
+    <div className="relative flex items-center justify-center w-12 h-12 my-4 md:my-0">
+      <div className="w-0.5 h-32 bg-zinc-800 absolute"></div>
+      <div className="z-10 bg-zinc-900 border-2 border-purple-900 w-4 h-4 rounded-full"></div>
+    </div>
+    <div className="flex-1 hidden md:block"></div>
+  </div>
+);
+
+const FlipCard = ({ title, description }) => (
+  <div className="group h-64 w-full [perspective:1000px]">
+    <div className="relative h-full w-full rounded-xl shadow-xl transition-all duration-500 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)]">
+      {/* Front */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-zinc-900 border border-zinc-800 px-6 text-center">
+        <Search className="w-8 h-8 text-purple-900 mb-4 opacity-50" />
+        <h3 className="text-lg font-serif text-zinc-200">{title}</h3>
+      </div>
+      {/* Back */}
+      <div className="absolute inset-0 h-full w-full rounded-xl bg-zinc-950 border border-purple-900 px-6 text-center text-zinc-100 [transform:rotateY(180deg)] [backface-visibility:hidden] flex items-center justify-center">
+        <p className="italic font-light text-purple-200">{description}</p>
+      </div>
+    </div>
+  </div>
+);
+
+export default function App() {
+  const [screen, setScreen] = useState('intro');
+  const [lightningTrigger, setLightningTrigger] = useState(0);
+  const [password, setPassword] = useState('');
+  const [unlocked, setUnlocked] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [quizResult, setQuizResult] = useState(null);
+  const [showEgg, setShowEgg] = useState(false);
+  const [showLetter, setShowLetter] = useState(false);
+
+  // Auto-lightning effect
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (Math.random() > 0.7) setLightningTrigger(prev => prev + 1);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handlePassword = (e) => {
+    e.preventDefault();
+    if (password.toLowerCase() === 'pudi') {
+      setUnlocked(true);
+    } else {
+      setPassword('');
+    }
+  };
+
+  const personalityTest = [
+    { q: "Coffee or poison?", a: "poison" },
+    { q: "Rainy night or sunny day?", a: "rainy" },
+    { q: "Black outfit or colorful outfit?", a: "black" }
+  ];
+
+  const [quizIndex, setQuizIndex] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+
+  const handleQuiz = (choice) => {
+    if (quizIndex < personalityTest.length - 1) {
+      setQuizIndex(quizIndex + 1);
+    } else {
+      setQuizResult(true);
+    }
+  };
+
+  if (screen === 'intro') {
+    return (
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center text-center p-6 relative overflow-hidden font-serif">
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;700&family=Montserrat:ital,wght@0,300;1,200&display=swap');
+          
+          .font-gothic-header { font-family: 'Cinzel Decorative', cursive; }
+          .font-gothic { font-family: 'Cinzel', serif; }
+          .font-serif { font-family: 'Montserrat', sans-serif; }
+
+          @keyframes fog {
+            0% { transform: translateX(-10%); }
+            100% { transform: translateX(10%); }
+          }
+          @keyframes flicker {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(0.9) translateX(1px); }
+          }
+          .animate-fog { animation: fog 20s ease-in-out infinite alternate; }
+          .animate-fog-slow { animation: fog 35s ease-in-out infinite alternate-reverse; }
+          .animate-flicker { animation: flicker 0.1s infinite; }
+          
+          .typewriter p {
+            overflow: hidden;
+            border-right: .15em solid #7c3aed;
+            white-space: nowrap;
+            margin: 0 auto;
+            letter-spacing: .15em;
+            animation: typing 3.5s steps(40, end), blink-caret .75s step-end infinite;
+          }
+          @keyframes typing { from { width: 0 } to { width: 100% } }
+          @keyframes blink-caret { from, to { border-color: transparent } 50% { border-color: #7c3aed; } }
+        `}</style>
+        
+        <Fog />
+        <Lightning trigger={lightningTrigger} />
+
+        <div className="z-20 flex gap-12 mb-12">
+          <Candle />
+          <div className="mt-8 scale-150"><Candle /></div>
+          <Candle />
+        </div>
+
+        <h1 className="text-5xl md:text-7xl font-gothic-header text-zinc-100 mb-4 tracking-tighter z-20">
+          Happy Birthday, <span className="text-purple-600">Ananya</span> 🖤
+        </h1>
+        <p className="text-xl md:text-2xl font-gothic text-zinc-400 mb-12 max-w-2xl z-20">
+          "Also known as <span className="text-zinc-100 italic">Pudi</span>… the most disturbingly wonderful person in my life."
+        </p>
+
+        <button 
+          onClick={() => setScreen('main')}
+          className="z-20 group relative px-8 py-4 bg-transparent border-2 border-zinc-700 hover:border-purple-600 text-zinc-300 hover:text-zinc-100 transition-all duration-500 font-gothic tracking-widest uppercase overflow-hidden"
+        >
+          <span className="relative z-10 flex items-center gap-3">
+            Enter Pudi’s Dark Birthday Surprise <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+          </span>
+          <div className="absolute inset-0 bg-purple-900/10 -translate-x-full group-hover:translate-x-0 transition-transform duration-500"></div>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-300 font-serif selection:bg-purple-900 selection:text-white pb-20">
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Cinzel:wght@400;700&family=Montserrat:ital,wght@0,300;1,200&display=swap');
+        .font-gothic-header { font-family: 'Cinzel Decorative', cursive; }
+        .font-gothic { font-family: 'Cinzel', serif; }
+      `}</style>
+
+      <Fog />
+      <Lightning trigger={lightningTrigger} />
+      <Thing />
+
+      {/* Audio Control */}
+      <button 
+        onClick={() => setMusicPlaying(!musicPlaying)}
+        className="fixed top-6 right-6 z-50 p-3 bg-zinc-900/80 border border-zinc-800 rounded-full hover:bg-zinc-800 transition-colors"
+      >
+        {musicPlaying ? <Volume2 className="w-5 h-5 text-purple-500" /> : <VolumeX className="w-5 h-5 text-zinc-500" />}
+      </button>
+
+      {/* Section 3: Case File Timeline */}
+      <section className="max-w-4xl mx-auto px-6 pt-32 mb-40 relative z-20">
+        <div className="flex flex-col items-center mb-16">
+          <Scroll className="w-12 h-12 text-purple-900 mb-4" />
+          <h2 className="text-4xl font-gothic-header text-zinc-100">Case File: Ananya (Pudi)</h2>
+          <div className="w-24 h-1 bg-purple-900 mt-4"></div>
+        </div>
+
+        <TimelineEntry 
+          date="The Incident"
+          title="The Day I Met Pudi"
+          content="Evidence suggests the universe shifted slightly that day. A permanent glitch in my reality that I never want to fix."
+          index={0}
+        />
+        <TimelineEntry 
+          date="Entry 002"
+          title="Our First Date"
+          content="Highly suspicious levels of happiness were recorded. I suspect witchcraft, but I'm quite happy to be under the spell."
+          index={1}
+        />
+        <TimelineEntry 
+          date="The Diagnosis"
+          title="When I Realized I Loved You"
+          content="Symptoms included smiling at my phone like an idiot and an irrational desire to protect your chaos at all costs."
+          index={2}
+        />
+        <TimelineEntry 
+          date="Archived"
+          title="Our Funniest Moment"
+          content="Even Wednesday might have cracked a smirk. You have a way of making even the darkest days feel like a comedy."
+          index={3}
+        />
+      </section>
+
+      {/* Section 4: Forbidden Letter */}
+      <section className="max-w-2xl mx-auto px-6 mb-40 text-center relative z-20">
+        <div className="p-12 border-2 border-zinc-800 bg-zinc-900 shadow-[0_0_50px_rgba(0,0,0,0.8)] relative">
+          <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-zinc-950 px-4 py-2 border border-zinc-800">
+            <FileText className="w-6 h-6 text-purple-800" />
+          </div>
+          <h2 className="text-3xl font-gothic text-zinc-100 mb-8 uppercase tracking-widest">Autopsy Report: My Heart</h2>
+          
+          {!showLetter ? (
+            <button 
+              onClick={() => setShowLetter(true)}
+              className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-gothic transition-colors border border-zinc-700"
+            >
+              Open Letter for Pudi
+            </button>
+          ) : (
+            <div className="text-left space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-1000">
+              <p className="italic text-purple-500 font-bold mb-4">Subject: Ananya (Pudi)</p>
+              <p className="font-light leading-relaxed">Dear Ananya,</p>
+              <p className="font-light leading-relaxed">
+                After careful examination, I have concluded something deeply concerning. 
+                Every thought somehow leads back to you. Every day is brighter because of you. 
+                And every version of my future seems incomplete without <span className="text-purple-400 font-semibold italic">Pudi</span> in it.
+              </p>
+              <p className="font-light leading-relaxed mt-6">
+                <span className="text-red-900 font-bold uppercase">Diagnosis:</span> Hopelessly, irreversibly in love.
+              </p>
+              <p className="mt-8 text-zinc-500">— Swapnil</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Section 5: Strange Observations */}
+      <section className="max-w-5xl mx-auto px-6 mb-40 relative z-20">
+        <h2 className="text-3xl font-gothic-header text-center text-zinc-100 mb-12">Strange Observations About Pudi</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <FlipCard title="The Smile" description="Dangerously beautiful. Known to cause immediate distraction and loss of focus." />
+          <FlipCard title="The Aura" description="The way you make chaos feel calm. A superpower that defies scientific laws." />
+          <FlipCard title="The Laugh" description="Absolutely ruins my serious mood. Even the gloomiest ghosts would find it infectious." />
+          <FlipCard title="The Support" description="How you support me without even trying. My backbone in this dark world." />
+          <FlipCard title="The Mystery" description="Your mysterious charm that keeps me guessing and constantly intrigued." />
+          <FlipCard title="The Magic" description="How you make ordinary days unforgettable just by existing in them." />
+        </div>
+      </section>
+
+      {/* Section 6: Puzzle */}
+      <section className="max-w-xl mx-auto px-6 mb-40 text-center relative z-20">
+        <div className="bg-zinc-950 p-10 border-4 border-double border-zinc-800 rounded-lg shadow-inner">
+          <div className="flex justify-center mb-6">
+            {unlocked ? <Unlock className="w-12 h-12 text-green-700" /> : <Lock className="w-12 h-12 text-red-900" />}
+          </div>
+          <h2 className="text-2xl font-gothic text-zinc-100 mb-4">Unlock Pudi’s Secret Message</h2>
+          <p className="text-sm text-zinc-500 mb-8 italic">Hint: The nickname I call you.</p>
+          
+          {!unlocked ? (
+            <form onSubmit={handlePassword} className="space-y-4">
+              <input 
+                type="text" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password..."
+                className="w-full bg-zinc-900 border border-zinc-800 px-4 py-3 text-center focus:outline-none focus:border-purple-900 transition-colors tracking-widest uppercase font-gothic"
+              />
+              <button className="w-full py-3 bg-purple-950/20 border border-purple-900/50 hover:bg-purple-900 hover:text-white transition-all text-zinc-400 font-gothic tracking-widest uppercase">
+                Attempt Entry
+              </button>
+            </form>
+          ) : (
+            <div className="animate-in zoom-in duration-700">
+              <p className="text-xl text-zinc-100 font-gothic mb-2">Congratulations.</p>
+              <p className="text-zinc-400 font-light italic">
+                You have unlocked Swapnil’s favorite human: <span className="text-white font-bold">Ananya</span>.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Personality Test Section */}
+      <section className="max-w-2xl mx-auto px-6 mb-40 text-center relative z-20">
+        <div className="bg-zinc-900/30 p-8 border border-zinc-800 rounded-2xl">
+          <h2 className="text-2xl font-gothic text-zinc-100 mb-6">Is Pudi darker than Wednesday?</h2>
+          
+          {!quizResult ? (
+            <div className="space-y-6">
+              <p className="text-lg italic font-light text-zinc-400">"{personalityTest[quizIndex].q}"</p>
+              <div className="flex justify-center gap-4">
+                <button 
+                  onClick={() => handleQuiz('left')}
+                  className="px-6 py-2 border border-zinc-700 hover:bg-purple-900 transition-all font-gothic text-xs tracking-widest"
+                >
+                  OPTION A
+                </button>
+                <button 
+                  onClick={() => handleQuiz('right')}
+                  className="px-6 py-2 border border-zinc-700 hover:bg-purple-900 transition-all font-gothic text-xs tracking-widest"
+                >
+                  OPTION B
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="animate-bounce">
+              <p className="text-xl font-gothic text-purple-400 mb-2">Verdict:</p>
+              <p className="text-lg italic font-light text-zinc-100">
+                "Pudi is cuter than Wednesday and far more dangerous to my heart."
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Section 7: Final Message */}
+      <section className="min-h-[80vh] flex flex-col items-center justify-center text-center px-6 relative z-20 overflow-hidden">
+        <div className="z-10">
+          <h2 className="text-5xl md:text-7xl font-gothic-header text-white mb-6 animate-pulse">
+            Happy Birthday Ananya 🖤
+          </h2>
+          <div className="space-y-2 text-2xl font-gothic text-zinc-400 mb-12">
+            <p className="hover:text-white transition-colors cursor-default">My favorite person.</p>
+            <p className="hover:text-white transition-colors cursor-default">My chaos.</p>
+            <p className="hover:text-white transition-colors cursor-default">My Pudi.</p>
+          </div>
+          <p className="text-zinc-500 font-light italic max-w-md mx-auto border-t border-zinc-900 pt-8">
+            "Even Wednesday would admit… you're dangerously amazing."
+          </p>
+          
+          <div className="mt-12 flex gap-4 justify-center">
+            <Ghost className="w-6 h-6 text-zinc-700 animate-bounce" />
+            <Heart className="w-6 h-6 text-red-950 animate-pulse" />
+            <Skull className="w-6 h-6 text-zinc-700 animate-bounce delay-75" />
+          </div>
+        </div>
+
+        {/* Easter Egg */}
+        <div 
+          onClick={() => setShowEgg(true)}
+          className="mt-20 opacity-10 hover:opacity-100 transition-opacity cursor-pointer p-4 group"
+        >
+          <div className="w-4 h-4 bg-purple-900 rounded-full blur-[2px] mx-auto group-hover:scale-150 transition-transform"></div>
+        </div>
+      </section>
+
+      {/* Easter Egg Modal */}
+      {showEgg && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 p-6">
+          <div className="max-w-md bg-zinc-900 border border-zinc-800 p-8 text-center relative">
+            <button 
+              onClick={() => setShowEgg(false)}
+              className="absolute top-2 right-2 p-2 text-zinc-600 hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <Heart className="w-12 h-12 text-red-900 mx-auto mb-6 fill-red-950" />
+            <h3 className="text-xl font-gothic text-white mb-4">Secret note:</h3>
+            <p className="italic font-light text-zinc-300">"Pudi, you are the best thing that ever happened to me. Thank you for making my dark world so much more interesting."</p>
+            <p className="mt-4 text-xs text-zinc-500 tracking-widest uppercase">— Forever Yours, Swapnil</p>
+          </div>
+        </div>
+      )}
+
+      {/* Footer Navigation */}
+      <footer className="fixed bottom-0 w-full py-4 bg-gradient-to-t from-black to-transparent flex justify-center z-50">
+        <div className="flex gap-8 text-zinc-600">
+          <Flame className="w-4 h-4" />
+          <Moon className="w-4 h-4" />
+          <Zap className="w-4 h-4" />
+        </div>
+      </footer>
+    </div>
+  );
+}
